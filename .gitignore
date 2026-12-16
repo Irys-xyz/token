@@ -23,6 +23,7 @@ __pycache__/
 dist/
 build/
 out/
+cache/
 .next/
 .nuxt/
 .cache/
@@ -35,4 +36,13 @@ pnpm-lock.yaml
 
 # Devbox
 .devbox/
+
+# Certora Prover build & local run artifacts
+.certora_internal/
+emv-*-certora-*/
+certora_out/
+tmpOutput.json
+
+# Agent local documents
+agents/
 

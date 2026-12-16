@@ -8,7 +8,10 @@
     "compile": "forge build",
     "lint": "solhint 'contracts/**/*.sol'",
     "lint:fix": "solhint 'contracts/**/*.sol' --fix --noPrompt",
-    "test": "forge test"
+    "test": "forge test",
+    "verify:certora": "./certora/run.sh all",
+    "verify:certora:oft": "./certora/run.sh IrysOFT",
+    "verify:certora:proxy": "./certora/run.sh IrysOFTProxy"
   },
   "devDependencies": {
     "@layerzerolabs/lz-definitions": "^3.0.75",
@@ -23,8 +26,8 @@
     "@layerzerolabs/solhint-config": "^3.0.12",
     "@layerzerolabs/test-devtools-evm-foundry": "~7.0.0",
     "@layerzerolabs/toolbox-foundry": "~0.1.13",
-    "@openzeppelin/contracts": "^5.0.2",
-    "@openzeppelin/contracts-upgradeable": "^5.0.2",
+    "@openzeppelin/contracts": "5.4.0",
+    "@openzeppelin/contracts-upgradeable": "5.4.0",
     "dotenv": "^16.4.1",
     "hardhat-deploy": "^0.12.1",
     "solhint": "^4.1.1",
