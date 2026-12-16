@@ -245,8 +245,8 @@ contract IrysOFTTest is TestHelperOz5 {
         new ERC1967Proxy(address(newTokenImpl), initData);
     }
 
-    function test_invalid_supply_validation() public {
-        // Test: Zero supply should revert
+    function test_zero_supply_allowed_on_init() public {
+        // Test: Zero initial supply is allowed (destination-chain deployments)
         IrysOFT newTokenImpl = new IrysOFT(address(endpoints[aEid]));
 
         bytes memory initData = abi.encodeWithSelector(
@@ -257,8 +257,10 @@ contract IrysOFTTest is TestHelperOz5 {
             0 // zero supply
         );
 
-        vm.expectRevert(IrysOFT.IrysOFT__InvalidSupply.selector);
-        new ERC1967Proxy(address(newTokenImpl), initData);
+        ERC1967Proxy zeroSupplyProxy = new ERC1967Proxy(address(newTokenImpl), initData);
+        IrysOFT zeroSupplyToken = IrysOFT(address(zeroSupplyProxy));
+        assertEq(zeroSupplyToken.totalSupply(), 0);
+        assertEq(zeroSupplyToken.owner(), owner);
     }
 
     function test_supply_too_large_validation() public {

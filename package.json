@@ -10,9 +10,13 @@
     "lint:fix": "solhint 'contracts/**/*.sol' --fix --noPrompt",
     "test": "forge test",
     "verify:certora": "./certora/run.sh all",
+    "verify:certora:v1": "./certora/run.sh v1",
+    "verify:certora:v2": "./certora/run.sh v2",
     "verify:certora:oft": "./certora/run.sh IrysOFT",
     "verify:certora:proxy": "./certora/run.sh IrysOFTProxy",
-    "verify:certora:adapter": "./certora/run.sh IrysNativeOFTAdapter"
+    "verify:certora:adapter": "./certora/run.sh IrysNativeOFTAdapter",
+    "verify:certora:oft-v2": "./certora/run.sh IrysOFTV2",
+    "verify:certora:adapter-v2": "./certora/run.sh IrysNativeOFTAdapterV2"
   },
   "devDependencies": {
     "@layerzerolabs/lz-definitions": "^3.0.75",

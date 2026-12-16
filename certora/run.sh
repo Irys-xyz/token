@@ -9,10 +9,14 @@ usage() {
 Usage: ./certora/run.sh [target] [extra certoraRun args...]
 
 Targets:
-  all                  Run IrysOFT, IrysOFTProxy, and IrysNativeOFTAdapter specs (default)
-  IrysOFT              Run certora/conf/IrysOFT.conf
-  IrysOFTProxy         Run certora/conf/IrysOFTProxy.conf
-  IrysNativeOFTAdapter Run certora/conf/IrysNativeOFTAdapter.conf
+  all                    Run all 5 V1 and V2 specs (default)
+  v1                     Run V1 specs (IrysOFT, IrysOFTProxy, IrysNativeOFTAdapter)
+  v2                     Run V2 specs (IrysOFTV2, IrysNativeOFTAdapterV2)
+  IrysOFT                Run certora/conf/IrysOFT.conf
+  IrysOFTProxy           Run certora/conf/IrysOFTProxy.conf
+  IrysNativeOFTAdapter   Run certora/conf/IrysNativeOFTAdapter.conf
+  IrysOFTV2              Run certora/conf/IrysOFTV2.conf
+  IrysNativeOFTAdapterV2 Run certora/conf/IrysNativeOFTAdapterV2.conf
 
 Environment overrides:
   SOLC_PATH    Explicit path to solc 0.8.22 binary
@@ -121,6 +125,17 @@ case "$TARGET" in
         run_conf "certora/conf/IrysOFT.conf" "$@"
         run_conf "certora/conf/IrysOFTProxy.conf" "$@"
         run_conf "certora/conf/IrysNativeOFTAdapter.conf" "$@"
+        run_conf "certora/conf/IrysOFTV2.conf" "$@"
+        run_conf "certora/conf/IrysNativeOFTAdapterV2.conf" "$@"
+        ;;
+    v1)
+        run_conf "certora/conf/IrysOFT.conf" "$@"
+        run_conf "certora/conf/IrysOFTProxy.conf" "$@"
+        run_conf "certora/conf/IrysNativeOFTAdapter.conf" "$@"
+        ;;
+    v2)
+        run_conf "certora/conf/IrysOFTV2.conf" "$@"
+        run_conf "certora/conf/IrysNativeOFTAdapterV2.conf" "$@"
         ;;
     IrysOFT)
         run_conf "certora/conf/IrysOFT.conf" "$@"
@@ -130,6 +145,12 @@ case "$TARGET" in
         ;;
     IrysNativeOFTAdapter)
         run_conf "certora/conf/IrysNativeOFTAdapter.conf" "$@"
+        ;;
+    IrysOFTV2)
+        run_conf "certora/conf/IrysOFTV2.conf" "$@"
+        ;;
+    IrysNativeOFTAdapterV2)
+        run_conf "certora/conf/IrysNativeOFTAdapterV2.conf" "$@"
         ;;
     *)
         echo "Unknown target: $TARGET" >&2
