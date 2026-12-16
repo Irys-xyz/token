@@ -9,9 +9,10 @@ usage() {
 Usage: ./certora/run.sh [target] [extra certoraRun args...]
 
 Targets:
-  all          Run both IrysOFT and IrysOFTProxy specs (default)
-  IrysOFT      Run certora/conf/IrysOFT.conf
-  IrysOFTProxy Run certora/conf/IrysOFTProxy.conf
+  all                  Run IrysOFT, IrysOFTProxy, and IrysNativeOFTAdapter specs (default)
+  IrysOFT              Run certora/conf/IrysOFT.conf
+  IrysOFTProxy         Run certora/conf/IrysOFTProxy.conf
+  IrysNativeOFTAdapter Run certora/conf/IrysNativeOFTAdapter.conf
 
 Environment overrides:
   SOLC_PATH    Explicit path to solc 0.8.22 binary
@@ -119,12 +120,16 @@ case "$TARGET" in
     all)
         run_conf "certora/conf/IrysOFT.conf" "$@"
         run_conf "certora/conf/IrysOFTProxy.conf" "$@"
+        run_conf "certora/conf/IrysNativeOFTAdapter.conf" "$@"
         ;;
     IrysOFT)
         run_conf "certora/conf/IrysOFT.conf" "$@"
         ;;
     IrysOFTProxy)
         run_conf "certora/conf/IrysOFTProxy.conf" "$@"
+        ;;
+    IrysNativeOFTAdapter)
+        run_conf "certora/conf/IrysNativeOFTAdapter.conf" "$@"
         ;;
     *)
         echo "Unknown target: $TARGET" >&2

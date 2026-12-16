@@ -11,7 +11,8 @@
     "test": "forge test",
     "verify:certora": "./certora/run.sh all",
     "verify:certora:oft": "./certora/run.sh IrysOFT",
-    "verify:certora:proxy": "./certora/run.sh IrysOFTProxy"
+    "verify:certora:proxy": "./certora/run.sh IrysOFTProxy",
+    "verify:certora:adapter": "./certora/run.sh IrysNativeOFTAdapter"
   },
   "devDependencies": {
     "@layerzerolabs/lz-definitions": "^3.0.75",
