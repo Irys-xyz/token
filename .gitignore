@@ -46,3 +46,7 @@ tmpOutput.json
 # Agent local documents
 agents/
 
+# Local testnet rehearsal state & Foundry broadcast logs
+deployments/
+broadcast/
+
