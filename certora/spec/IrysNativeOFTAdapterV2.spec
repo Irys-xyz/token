@@ -170,7 +170,9 @@ rule rule_shutdownBlocksMutatingOperations(
     uint32 domain,
     bytes32 b32,
     uint256 amount,
-    bytes message
+    bytes message,
+    bytes hookMetadata,
+    address customHook
 ) {
     require shutdown();
     storage init = lastStorage;
@@ -201,6 +203,9 @@ rule rule_shutdownBlocksMutatingOperations(
 
     transferRemote@withrevert(e, domain, b32, amount) at init;
     assert lastReverted, "transferRemote must revert after shutdown";
+
+    transferRemote@withrevert(e, domain, b32, amount, hookMetadata, customHook) at init;
+    assert lastReverted, "5-arg transferRemote must revert after shutdown";
 
     handle@withrevert(e, domain, b32, message) at init;
     assert lastReverted, "handle must revert after shutdown";
@@ -250,7 +255,51 @@ rule rule_transferRemote_conservesEscrow(
     ), "transferRemote escrow/backing conservation violated";
 }
 
-/// @notice handle() enforces onlyMailbox, enrolled router, shutdown/pause/length/escrow bounds;
+/// @notice 5-arg transferRemote() enforces the same shutdown, pause, recipient/amount, router, hook override,
+///         and msg.value guards; on success increments totalEscrowed by exact amount and preserves backing.
+rule rule_transferRemote5_conservesEscrow(
+    env e,
+    uint32 destination,
+    bytes32 recipient,
+    uint256 amount,
+    bytes hookMetadata,
+    address customHook
+) {
+    require e.msg.sender != currentContract;
+    require mailbox() == mb && mb != currentContract;
+    requireInvariant inv_fullyBacked();
+
+    uint256 escrowedBefore = totalEscrowed();
+    uint256 claimableBefore = totalClaimable();
+    uint256 dispatchBefore = mb.dispatchCount();
+    bytes32 dstRouter = routers(destination);
+    uint256 fee = mb.quotedFee();
+    address configuredHook = hook();
+    address recipientAddr = harness_bytes32ToAddress(recipient);
+
+    transferRemote@withrevert(e, destination, recipient, amount, hookMetadata, customHook);
+    bool reverted = lastReverted;
+
+    assert (
+        shutdown() ||
+        paused() ||
+        recipient == to_bytes32(0) ||
+        recipientAddr == 0 ||
+        amount == 0 ||
+        dstRouter == to_bytes32(0) ||
+        to_mathint(e.msg.value) < to_mathint(amount) + to_mathint(fee) ||
+        (configuredHook != 0 && customHook != 0 && customHook != configuredHook)
+    ) => reverted, "5-arg transferRemote must revert on shutdown, pause, hook override, invalid args, or insufficient msg.value";
+
+    assert !reverted => (
+        to_mathint(totalEscrowed()) == to_mathint(escrowedBefore) + to_mathint(amount) &&
+        totalClaimable() == claimableBefore &&
+        to_mathint(nativeBalances[currentContract]) >= to_mathint(totalEscrowed()) + to_mathint(totalClaimable()) &&
+        to_mathint(mb.dispatchCount()) == to_mathint(dispatchBefore) + 1
+    ), "5-arg transferRemote escrow/backing conservation violated";
+}
+
+/// @notice handle() enforces onlyMailbox, configured ISM, enrolled router, shutdown/pause/length/escrow bounds;
 ///         on success decrements totalEscrowed by amount and either pays recipient directly or queues to claimable.
 rule rule_handle_conservesObligations(
     env e,
@@ -268,18 +317,21 @@ rule rule_handle_conservesObligations(
     } else {
         address recipientAddr = harness_decodeRecipientAddr(message);
         uint256 amt = harness_decodeAmount(message);
-        require recipientAddr != currentContract;
+        require recipientAddr != currentContract && recipientAddr != mb;
 
         uint256 escrowedBefore = totalEscrowed();
         uint256 totalClaimBefore = totalClaimable();
         uint256 userClaimBefore = claimable(recipientAddr);
+        uint256 recipientBalBefore = nativeBalances[recipientAddr];
         bytes32 enrolledRouter = routers(origin);
+        address ism = interchainSecurityModule();
 
         handle@withrevert(e, origin, sender, message);
         bool reverted = lastReverted;
 
         assert (
             e.msg.sender != mailbox() ||
+            ism == 0 ||
             enrolledRouter == to_bytes32(0) ||
             enrolledRouter != sender ||
             shutdown() ||
@@ -287,14 +339,17 @@ rule rule_handle_conservesObligations(
             recipientAddr == 0 ||
             amt == 0 ||
             escrowedBefore < amt
-        ) => reverted, "handle must revert on unauthorized caller/router, shutdown, pause, zero args, or insufficient escrow";
+        ) => reverted, "handle must revert on unauthorized caller/router, unset ISM, shutdown, pause, zero args, or insufficient escrow";
 
         assert !reverted => (
             to_mathint(totalEscrowed()) == to_mathint(escrowedBefore) - to_mathint(amt) &&
             (
-                (totalClaimable() == totalClaimBefore && claimable(recipientAddr) == userClaimBefore) ||
+                (totalClaimable() == totalClaimBefore &&
+                 claimable(recipientAddr) == userClaimBefore &&
+                 to_mathint(nativeBalances[recipientAddr]) == to_mathint(recipientBalBefore) + to_mathint(amt)) ||
                 (to_mathint(totalClaimable()) == to_mathint(totalClaimBefore) + to_mathint(amt) &&
-                 to_mathint(claimable(recipientAddr)) == to_mathint(userClaimBefore) + to_mathint(amt))
+                 to_mathint(claimable(recipientAddr)) == to_mathint(userClaimBefore) + to_mathint(amt) &&
+                 nativeBalances[recipientAddr] == recipientBalBefore)
             ) &&
             to_mathint(nativeBalances[currentContract]) >= to_mathint(totalEscrowed()) + to_mathint(totalClaimable())
         ), "handle obligation conservation violated";

@@ -125,6 +125,18 @@ require_pk() {
     [[ -n "${PRIVATE_KEY:-}" ]] || { echo "Error: PRIVATE_KEY not set in .env" >&2; exit 1; }
 }
 
+assert_rpc_chain() {
+    local chain="$1"
+    local rpc="$2"
+    local expected actual
+    expected="$(chain_id_of "$chain")"
+    actual="$(cast chain-id --rpc-url "$rpc")"
+    if [[ "$actual" != "$expected" ]]; then
+        echo "Error: ${chain} expects chain ID ${expected}, but RPC returned ${actual}" >&2
+        exit 1
+    fi
+}
+
 broadcast_flags() {
     if [[ "$DRY_RUN" == "true" ]]; then
         echo ""
@@ -143,6 +155,7 @@ cmd_deploy_v1() {
     require_pk
     local rpc
     rpc="$(rpc_of "$chain")"
+    assert_rpc_chain "$chain" "$rpc"
     local bflags
     bflags="$(broadcast_flags)"
 
@@ -176,6 +189,7 @@ cmd_wire_lz_peers() {
         src_proxy="${!src_var:-}"
         [[ -n "$src_proxy" ]] || continue
         src_rpc="$(rpc_of "$src")"
+        assert_rpc_chain "$src" "$src_rpc"
 
         for dst in "${chains[@]}"; do
             [[ "$src" == "$dst" ]] && continue
@@ -214,6 +228,7 @@ cmd_halt_lz() {
     proxy="${!pvar:-}"
     [[ -n "$proxy" ]] || { echo "Error: ${pvar} not set. Run deploy-v1 ${chain} first." >&2; exit 1; }
     rpc="$(rpc_of "$chain")"
+    assert_rpc_chain "$chain" "$rpc"
     bflags="$(broadcast_flags)"
 
     echo "==> Halting outbound LZ sends on ${chain} (${proxy}) via RevertingMsgInspector"
@@ -234,6 +249,7 @@ cmd_rollback_lz() {
     proxy="${!pvar:-}"
     [[ -n "$proxy" ]] || { echo "Error: ${pvar} not set." >&2; exit 1; }
     rpc="$(rpc_of "$chain")"
+    assert_rpc_chain "$chain" "$rpc"
     bflags="$(broadcast_flags)"
 
     echo "==> Rolling back msgInspector to address(0) on ${chain} (${proxy})"
@@ -253,6 +269,7 @@ cmd_upgrade_v2() {
     proxy="${!pvar:-}"
     [[ -n "$proxy" ]] || { echo "Error: ${pvar} not set. Run deploy-v1 ${chain} first." >&2; exit 1; }
     rpc="$(rpc_of "$chain")"
+    assert_rpc_chain "$chain" "$rpc"
     bflags="$(broadcast_flags)"
 
     # Build REMOTE_DOMAINS, REMOTE_ROUTERS, and LZ_PEERS_TO_CLEAR from all other deployed rehearsal proxies
@@ -314,6 +331,7 @@ cmd_bridge_v2() {
     proxy="${!pvar:-}"
     [[ -n "$proxy" ]] || { echo "Error: ${pvar} not set." >&2; exit 1; }
     rpc="$(rpc_of "$src")"
+    assert_rpc_chain "$src" "$rpc"
     dst_domain="$(chain_id_of "$dst")"
     bflags="$(broadcast_flags)"
 

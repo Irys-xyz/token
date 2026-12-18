@@ -59,6 +59,7 @@ abstract contract HyperlaneTokenRouterUpgradeable is
     error HyperlaneRouter__InvalidMailbox();
     error HyperlaneRouter__InvalidContract(address target);
     error HyperlaneRouter__InvalidIsm();
+    error HyperlaneRouter__HookOverrideNotAllowed(address provided, address configured);
     error HyperlaneRouter__NotMailbox(address caller);
     error HyperlaneRouter__NoRouterEnrolled(uint32 domain);
     error HyperlaneRouter__InvalidRemoteRouter(uint32 origin, bytes32 sender);
@@ -261,7 +262,8 @@ abstract contract HyperlaneTokenRouterUpgradeable is
         );
     }
 
-    /// @notice Overload allowing callers to specify custom hook metadata (e.g., refundAddress) and hook.
+    /// @notice Overload allowing callers to specify custom hook metadata (e.g., refundAddress) and, when no
+    ///         router hook is configured, a custom hook.
     function transferRemote(
         uint32 _destination,
         bytes32 _recipient,
@@ -269,10 +271,15 @@ abstract contract HyperlaneTokenRouterUpgradeable is
         bytes calldata _hookMetadata,
         address _hook
     ) external payable virtual returns (bytes32 messageId) {
-        if (_hook != address(0) && _hook.code.length == 0) {
-            revert HyperlaneRouter__InvalidContract(_hook);
+        address configuredHook = address(hook());
+        address effectiveHook = _hook == address(0) ? configuredHook : _hook;
+        if (configuredHook != address(0) && effectiveHook != configuredHook) {
+            revert HyperlaneRouter__HookOverrideNotAllowed(_hook, configuredHook);
         }
-        return _transferRemote(_destination, _recipient, _amountOrId, msg.value, _hookMetadata, _hook);
+        if (effectiveHook != address(0) && effectiveHook.code.length == 0) {
+            revert HyperlaneRouter__InvalidContract(effectiveHook);
+        }
+        return _transferRemote(_destination, _recipient, _amountOrId, msg.value, _hookMetadata, effectiveHook);
     }
 
     /// @inheritdoc IMessageRecipient
@@ -281,6 +288,9 @@ abstract contract HyperlaneTokenRouterUpgradeable is
         bytes32 _sender,
         bytes calldata _message
     ) public payable virtual override onlyMailbox {
+        if (address(_getHyperlaneRouterStorage().interchainSecurityModule) == address(0)) {
+            revert HyperlaneRouter__InvalidIsm();
+        }
         bytes32 enrolledRouter = _mustHaveRemoteRouter(_origin);
         if (enrolledRouter != _sender) revert HyperlaneRouter__InvalidRemoteRouter(_origin, _sender);
 
@@ -315,9 +325,8 @@ abstract contract HyperlaneTokenRouterUpgradeable is
         _transferFromSender(_amountOrId);
 
         bytes memory body = TokenMessage.format(_recipient, _amountOrId);
-        messageId = _dispatchTo(_destination, remoteRouter, body, _value, _hookMetadata, _hook);
-
         emit SentTransferRemote(_destination, _recipient, _amountOrId);
+        messageId = _dispatchTo(_destination, remoteRouter, body, _value, _hookMetadata, _hook);
     }
 
     function _transferFromSender(uint256 _amount) internal virtual;
@@ -346,6 +355,9 @@ abstract contract HyperlaneTokenRouterUpgradeable is
         if (_router == bytes32(0)) revert HyperlaneRouter__ZeroRouter();
 
         HyperlaneRouterStorage storage $ = _getHyperlaneRouterStorage();
+        if (address($.interchainSecurityModule) == address(0)) {
+            revert HyperlaneRouter__InvalidIsm();
+        }
         $.routers[_domain] = _router;
         $.enrolledDomains.add(_domain);
         emit RemoteRouterEnrolled(_domain, _router);

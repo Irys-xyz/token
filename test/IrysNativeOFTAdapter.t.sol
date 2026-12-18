@@ -897,8 +897,9 @@ contract AdapterInvariantHandler is Test {
 
     function togglePause() external {
         if (adapter.shutdown() || adapter.isEmergencyActive()) return;
+        bool isPaused = adapter.paused();
         vm.prank(owner);
-        if (adapter.paused()) {
+        if (isPaused) {
             adapter.unpause();
         } else {
             adapter.pause();
@@ -907,8 +908,9 @@ contract AdapterInvariantHandler is Test {
 
     function initiateOrCancelEmergency() external {
         if (adapter.shutdown()) return;
+        bool isEmergency = adapter.isEmergencyActive();
         vm.prank(owner);
-        if (adapter.isEmergencyActive()) {
+        if (isEmergency) {
             adapter.cancelEmergencyWithdrawal();
         } else {
             adapter.initiateEmergencyWithdrawal();

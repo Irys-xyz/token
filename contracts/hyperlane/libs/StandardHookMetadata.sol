@@ -32,11 +32,13 @@ library StandardHookMetadata {
         address _refundAddress
     ) internal pure returns (bytes memory buf) {
         buf = new bytes(MIN_METADATA_LENGTH);
-        assembly {
-            mstore(add(buf, 32), shl(240, 1))
-            mstore(add(buf, 34), _msgValue)
-            mstore(add(buf, 66), _gasLimit)
-            mstore(add(buf, 98), shl(96, _refundAddress))
+        assembly ("memory-safe") {
+            mstore(add(buf, 32), or(shl(240, 1), shr(16, _msgValue)))
+            mstore(add(buf, 64), or(shl(240, _msgValue), shr(16, _gasLimit)))
+            mstore(
+                add(buf, 96),
+                or(shl(240, _gasLimit), shl(80, and(_refundAddress, 0xffffffffffffffffffffffffffffffffffffffff)))
+            )
         }
     }
 

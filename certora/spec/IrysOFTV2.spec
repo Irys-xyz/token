@@ -220,7 +220,54 @@ rule rule_transferRemote_integrity(
     ), "transferRemote burn/dispatch accounting mismatch";
 }
 
-/// @notice handle() enforces onlyMailbox, enrolled remote router, message length >= 64, non-zero recipient/amount,
+/// @notice 5-arg transferRemote() enforces the same pause, recipient, amount, router, balance, fee, and
+///         configured-hook override guards; on success burns exact amount and dispatches.
+rule rule_transferRemote5_integrity(
+    env e,
+    uint32 destination,
+    bytes32 recipient,
+    uint256 amount,
+    bytes hookMetadata,
+    address customHook,
+    address other
+) {
+    require e.msg.sender != 0 && e.msg.sender != currentContract;
+    require other != e.msg.sender;
+    require mailbox() == mb && mb != currentContract;
+    requireInvariant inv_solvency_sumOfBalancesEqualsTotalSupply();
+
+    uint256 senderBalBefore = balanceOf(e.msg.sender);
+    uint256 otherBalBefore = balanceOf(other);
+    uint256 supplyBefore = totalSupply();
+    uint256 dispatchCountBefore = mb.dispatchCount();
+    bytes32 dstRouter = routers(destination);
+    uint256 requiredFee = mb.quotedFee();
+    address configuredHook = hook();
+    address recipientAddr = harness_bytes32ToAddress(recipient);
+
+    transferRemote@withrevert(e, destination, recipient, amount, hookMetadata, customHook);
+    bool reverted = lastReverted;
+
+    assert (
+        paused() ||
+        recipient == to_bytes32(0) ||
+        recipientAddr == 0 ||
+        amount == 0 ||
+        dstRouter == to_bytes32(0) ||
+        senderBalBefore < amount ||
+        e.msg.value < requiredFee ||
+        (configuredHook != 0 && customHook != 0 && customHook != configuredHook)
+    ) => reverted, "5-arg transferRemote must revert on invalid input, pause, hook override, low balance, or low fee";
+
+    assert !reverted => (
+        to_mathint(balanceOf(e.msg.sender)) == to_mathint(senderBalBefore) - to_mathint(amount) &&
+        to_mathint(totalSupply()) == to_mathint(supplyBefore) - to_mathint(amount) &&
+        balanceOf(other) == otherBalBefore &&
+        to_mathint(mb.dispatchCount()) == to_mathint(dispatchCountBefore) + 1
+    ), "5-arg transferRemote burn/dispatch accounting mismatch";
+}
+
+/// @notice handle() enforces onlyMailbox, configured ISM, enrolled remote router, message length >= 64, non-zero recipient/amount,
 ///         and not paused; on success mints exact full-precision amount.
 rule rule_handle_integrity(
     env e,
@@ -246,12 +293,14 @@ rule rule_handle_integrity(
         uint256 otherBalBefore = balanceOf(other);
         uint256 supplyBefore = totalSupply();
         bytes32 enrolledRouter = routers(origin);
+        address ism = interchainSecurityModule();
 
         handle@withrevert(e, origin, sender, message);
         bool reverted = lastReverted;
 
         assert (
             e.msg.sender != mailbox() ||
+            ism == 0 ||
             enrolledRouter == to_bytes32(0) ||
             enrolledRouter != sender ||
             recipientAddr == 0 ||
@@ -311,7 +360,7 @@ rule rule_pausedFreezesAllBalancesAndSupply(env e, method f, calldataarg args, a
     assert balanceOf(user) == balBefore;
 }
 
-/// @notice When paused, transfer, transferFrom, transferRemote, and handle all revert.
+/// @notice When paused, transfer, transferFrom, transferRemote (both overloads), and handle all revert.
 rule rule_pausedBlocksCoreOps(
     env e,
     address from,
@@ -320,7 +369,9 @@ rule rule_pausedBlocksCoreOps(
     uint32 domain,
     bytes32 recipient,
     bytes32 sender,
-    bytes message
+    bytes message,
+    bytes hookMetadata,
+    address customHook
 ) {
     require paused();
     storage init = lastStorage;
@@ -333,6 +384,9 @@ rule rule_pausedBlocksCoreOps(
 
     transferRemote@withrevert(e, domain, recipient, amount) at init;
     assert lastReverted, "transferRemote must revert when paused";
+
+    transferRemote@withrevert(e, domain, recipient, amount, hookMetadata, customHook) at init;
+    assert lastReverted, "5-arg transferRemote must revert when paused";
 
     handle@withrevert(e, domain, sender, message) at init;
     assert lastReverted, "handle must revert when paused";

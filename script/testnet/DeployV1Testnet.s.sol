@@ -61,10 +61,10 @@ contract DeployV1Testnet is Script {
     function _deployOftV1(uint256 pk, address owner, uint256 chainId) internal {
         address defaultEndpoint = chainId == 11155111 ? LZ_SEPOLIA : LZ_BSC_TESTNET;
         address lzEndpoint = vm.envOr("LZ_ENDPOINT", defaultEndpoint);
-        string memory tokenName = vm.envOr("TOKEN_NAME", string("Irys Testnet"));
-        string memory tokenSymbol = vm.envOr("TOKEN_SYMBOL", string("tIRYS"));
+        string memory tokenName = vm.envOr("TESTNET_TOKEN_NAME", string("Irys Testnet"));
+        string memory tokenSymbol = vm.envOr("TESTNET_TOKEN_SYMBOL", string("tIRYS"));
         uint256 defaultSupply = chainId == 11155111 ? 1_000_000 ether : 0;
-        uint256 supply = vm.envOr("TOTAL_SUPPLY", defaultSupply);
+        uint256 supply = vm.envOr("TESTNET_TOTAL_SUPPLY", defaultSupply);
 
         vm.startBroadcast(pk);
         IrysOFT impl = new IrysOFT(lzEndpoint);
