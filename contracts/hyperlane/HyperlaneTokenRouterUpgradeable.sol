@@ -117,9 +117,6 @@ abstract contract HyperlaneTokenRouterUpgradeable is
         if (_domains.length != _routers.length || _domains.length != _gasLimits.length) {
             revert HyperlaneRouter__ArrayLengthMismatch();
         }
-        if (_ism == address(0) || _ism.code.length == 0) {
-            revert HyperlaneRouter__InvalidIsm();
-        }
 
         _setHook(_hook);
         _setInterchainSecurityModule(_ism);
@@ -335,9 +332,10 @@ abstract contract HyperlaneTokenRouterUpgradeable is
         emit HookSet(_hook);
     }
 
+    /// @dev Zero is rejected so the route never falls back to the Mailbox's default ISM.
     function _setInterchainSecurityModule(address _module) internal {
-        if (_module != address(0) && _module.code.length == 0) {
-            revert HyperlaneRouter__InvalidContract(_module);
+        if (_module == address(0) || _module.code.length == 0) {
+            revert HyperlaneRouter__InvalidIsm();
         }
         _getHyperlaneRouterStorage().interchainSecurityModule = IInterchainSecurityModule(_module);
         emit IsmSet(_module);

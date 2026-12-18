@@ -670,6 +670,42 @@ contract HyperlaneUpgradeTest is TestHelperOz5 {
         IrysOFT(ethProxyAddr).upgradeToAndCall(address(ethV2Impl), "");
     }
 
+    function test_interchainSecurityModuleRejectsZeroAndCodelessAtInitAndUpdate() public {
+        IrysOFTV2 ethV2Impl = new IrysOFTV2(address(ethMailbox));
+        uint32[] memory noDomains = new uint32[](0);
+        bytes32[] memory noRouters = new bytes32[](0);
+        uint256[] memory noGas = new uint256[](0);
+        vm.prank(safe);
+        vm.expectRevert(HyperlaneTokenRouterUpgradeable.HyperlaneRouter__InvalidIsm.selector);
+        IrysOFT(ethProxyAddr).upgradeToAndCall(
+            address(ethV2Impl),
+            abi.encodeCall(IrysOFTV2.initializeV2, (address(ethHook), address(0), noDomains, noRouters, noGas))
+        );
+
+        _upgradeAllToV2();
+        HyperlaneTokenRouterUpgradeable[2] memory routers = [
+            HyperlaneTokenRouterUpgradeable(irysProxyAddr),
+            HyperlaneTokenRouterUpgradeable(ethProxyAddr)
+        ];
+        address[2] memory initialIsms = [address(irysIsm), address(ethIsm)];
+        address codeless = makeAddr("codelessIsm");
+
+        for (uint256 i = 0; i < routers.length; ++i) {
+            vm.startPrank(safe);
+            vm.expectRevert(HyperlaneTokenRouterUpgradeable.HyperlaneRouter__InvalidIsm.selector);
+            routers[i].setInterchainSecurityModule(address(0));
+            vm.expectRevert(HyperlaneTokenRouterUpgradeable.HyperlaneRouter__InvalidIsm.selector);
+            routers[i].setInterchainSecurityModule(codeless);
+            vm.stopPrank();
+            assertEq(address(routers[i].interchainSecurityModule()), initialIsms[i]);
+
+            MockHyperlaneIsm replacement = new MockHyperlaneIsm();
+            vm.prank(safe);
+            routers[i].setInterchainSecurityModule(address(replacement));
+            assertEq(address(routers[i].interchainSecurityModule()), address(replacement));
+        }
+    }
+
     // ============ Fuzz Test: Round-Trip Conservation Across All 3 Chains ============
 
     function testFuzz_roundTripConservation(uint96 rawAmount) public {
